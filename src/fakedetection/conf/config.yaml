@@ -1,0 +1,33 @@
+
+seed: 42
+device: cuda
+output: auto
+backbone_name: dinov2
+
+dataset:
+  workers: 4
+  path: assets
+  subset:
+    percentage: 1.0
+  preprocessing:
+    wavelet_swap: true
+
+training:
+  epochs: 10
+  batch_size: 4
+  epoch: 10
+  lr: 0.001
+  patience: 3
+
+test:
+  workers: 4
+  batch_size: 16
+
+tracking:
+  enabled: true
+  system_metrics: true
+  reuse_completed: false
+  checkpoint_path: "outputs/checkpoints"
+
+  experiment: "TACV - Fake Video Detection"
+  uri: ${oc.env:MLFLOW_TRACKING_URI,http://localhost:5000}
