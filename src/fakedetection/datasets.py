@@ -51,8 +51,6 @@ class PyramidFlowTestDataset(data.Dataset):
 
         self.samples = []
 
-        self.is_training = True
-
         self.assets_dir = pathlib.Path(assets_dir).resolve()
         if not self.assets_dir.is_dir():
             raise FileNotFoundError(f"{assets_dir} is not a directory")
@@ -118,8 +116,8 @@ class PyramidFlowTestDataset(data.Dataset):
                 f"From {original_size} to {new_size}"
             )
             selected_indices = np.random.choice(original_size, size=new_size, replace=False)
+            self.samples = [original_samples[i] for i in selected_indices]
 
-        self.samples = [original_samples[i] for i in selected_indices]
         return selected_indices
 
     def add_samples_folder(self, folder_name, generator, label):
@@ -187,7 +185,7 @@ class PyramidFlowTestDataset(data.Dataset):
     @staticmethod
     def _get_image_base_transform():
         return v2.Compose([
-            v2.ToDtype(torch.float32, scale=True),
+            v2.ToDtype(torch.float16, scale=True),
             v2.Resize((224, 224)),
         ])
 
@@ -310,14 +308,14 @@ class CalebDFTestDataset(PyramidFlowTestDataset):
         target_dir = pathlib.Path(assets_dir).resolve()
         target_dir.mkdir(parents=True, exist_ok=True)
 
-        downloaded_path = kagglehub.dataset_download(self.DATASET_HANDLE)
+        downloaded_path = kagglehub.dataset_download(self.DATASET_HANDLE, output_dir=str(target_dir))
 
         self.assets_dir = pathlib.Path(downloaded_path).resolve()
         self.dilatation = dilatation
         self.window_frames = window_frames
         self.center_scale = center_scale
         self.wavelet_replacement = False
-        self.is_training = False
+        self.batch_span = int(self.window_frames - 1) * self.dilatation + 1
 
         if self.dilatation < 1:
             raise ValueError("dilatation must be at least 1")

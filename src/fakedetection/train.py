@@ -60,7 +60,7 @@ def train(config, train_hyperparams, dataset_params):
                 optimizer.zero_grad(set_to_none=True)
                 predictions = feed_batch_in_model(backbone, classification_model, batch, device)
 
-                labels = batch['label'].to(device=device, dtype=torch.float32, non_blocking=True)
+                labels = batch['label'].to(device=device, dtype=torch.float16, non_blocking=True)
 
                 loss = criterion(predictions, labels)
                 loss.backward()
@@ -174,7 +174,7 @@ def feed_batch_in_model(backbone, head, batch, device):
 
 def encode_clips(backbone, clips, device):
     pixels = (clips
-              .to(device=device, dtype=torch.float32, non_blocking=True)
+              .to(device=device, dtype=torch.float16, non_blocking=True)
               # This is needed to feed the backbone with a tensor [Channel, Height, Width]
               .transpose(1, 2)
               .contiguous())
@@ -193,7 +193,7 @@ def run_validation(backbone, head, loader, criterion, device):
     all_labels, all_prediction = [], []
 
     for batch in loader:
-        labels = batch['label'].to(device=device, dtype=torch.float32, non_blocking=True)
+        labels = batch['label'].to(device=device, dtype=torch.float16, non_blocking=True)
 
         predictions = feed_batch_in_model(backbone, head, batch, device)
         loss = criterion(predictions, labels)
