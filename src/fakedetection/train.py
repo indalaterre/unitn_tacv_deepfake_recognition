@@ -73,7 +73,7 @@ def train(config, train_hyperparams, dataset_params):
                 epoch_loss_total += loss.item() * labels.size(0)
                 epoch_processed_videos += labels.size(0)
 
-                if device.type == 'cuda' and time.monotonic() >= next_gpu_sample:
+                if torch.device(device).type == 'cuda' and time.monotonic() >= next_gpu_sample:
                     gpu_stats['VRAM'], gpu_stats['GPU'] = calculate_hardware_info(device)
                     next_gpu_sample = time.monotonic() + 2.0
 
