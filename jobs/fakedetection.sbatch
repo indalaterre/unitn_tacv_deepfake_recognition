@@ -12,6 +12,7 @@
 set -euo pipefail
 
 cd "$SLURM_SUBMIT_DIR"
+
 source .venv/bin/activate
 
 # Load the CUDA module used when preparing your environment if required.
