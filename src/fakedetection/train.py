@@ -12,7 +12,7 @@ from sklearn.metrics import f1_score
 from sklearn.model_selection import StratifiedGroupKFold
 
 from fakedetection.models import load_detector
-from fakedetection.tracking import log_epoch_details, log_training_statistics, log_metric
+from fakedetection.tracking_backend import log_epoch_details, log_training_statistics, log_metric
 from fakedetection.datasets import CenterCropPyramidFlowDataset, RandomCropPyramidFlowDataset
 
 

@@ -6,7 +6,7 @@ import numpy as np
 from omegaconf import DictConfig
 
 from fakedetection import train
-from fakedetection.tracking import set_tracking_uri, set_experiment, build_cache_key, \
+from fakedetection.tracking_backend import configure_backend, set_experiment, build_cache_key, \
     find_cached_checkpoints, train_with_tracking
 
 
@@ -34,7 +34,7 @@ def main_train(config: DictConfig):
     }
 
     if config.tracking.enabled:
-        set_tracking_uri(config.tracking.uri)
+        configure_backend(config.tracking)
         experiment = set_experiment(config.tracking.experiment)
 
         cache_key = build_cache_key(config)

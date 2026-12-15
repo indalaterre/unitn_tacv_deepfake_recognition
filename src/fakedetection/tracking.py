@@ -21,6 +21,15 @@ def set_tracking_uri(uri):
 def set_experiment(experiment_name):
     return mlflow.set_experiment(experiment_name)
 
+def start_run(*args, **kwargs):
+    return mlflow.start_run(*args, **kwargs)
+
+def set_tag(key, value):
+    mlflow.set_tag(key, value)
+
+def log_params(params):
+    mlflow.log_params(params)
+
 @lru_cache(maxsize=None)
 def get_client():
     return MlflowClient(_tracking_uri)

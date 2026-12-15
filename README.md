@@ -41,19 +41,13 @@ Set `dataset.path` in `src/fakedetection/conf/config.yaml` to the parent directo
 
 The separate Celeb-DF v2 evaluation dataset is downloaded by `CalebDFTestDataset` into `assets/test`. The loader recognizes `Celeb-real` and `YouTube-real` as real, and `Celeb-synthesis` as fake. KaggleHub authentication is required; configure it using Kaggle's supported local credentials or `KAGGLE_API_TOKEN`. Do not commit credentials.
 
-## MLflow tracking
+## Experiment tracking
 
-Start the local tracking server and PostgreSQL backend from the project root:
+Choose the backend with the Hydra setting `tracking.backend`. The default is `text`, which writes run metadata, configuration, parameters, tags, metrics, and checkpoint artifacts to files. Set `tracking.backend=mlflow` to use the MLflow server instead.
 
-```bash
-docker compose up --build -d
-```
+For text tracking, records are stored under `outputs/tracking/experiments/` by default; override `tracking.directory` to choose another directory. For MLflow, configure `tracking.uri` or set `MLFLOW_TRACKING_URI`. Checkpoint files go under `tracking.checkpoint_path` for either backend. Use persistent shared directories on a cluster.
 
-The UI is at [http://localhost:5000](http://localhost:5000). By default, the tracking URI is `http://localhost:5000`; override it with `MLFLOW_TRACKING_URI` or `tracking.uri=...`.
-
-The Compose file uses a local-development default database password. Set `MLFLOW_POSTGRES_PASSWORD` in your local environment for a custom password; do not commit secrets.
-
-Training checkpoints are logged as `checkpoints/best_head.pt` in MLflow and also saved locally under `outputs/checkpoints/<run-id>/best_head.pt`. The checkpoint contains the best validation-loss head state, backbone name, best epoch, and best validation loss.
+Each run contains `run.json`, `configuration.json`, `params.json`, `tags.json`, and append-only `metrics.jsonl` files. Checkpoints are saved under `outputs/checkpoints/<run-id>/best_head.pt` and copied into the run's `artifacts/checkpoints/` directory. The checkpoint contains the best validation-loss head state, backbone name, best epoch, and best validation loss.
 
 ## Training
 
@@ -68,6 +62,17 @@ Override configuration values on the command line:
 ```bash
 uv run python src/main.py dataset.subset.percentage=0.4 training.batch_size=8
 ```
+
+Choose the tracking backend and its directories with Hydra overrides:
+
+```bash
+python src/main.py \
+  tracking.backend=text \
+  tracking.directory=/path/to/persistent/tracking \
+  tracking.checkpoint_path=/path/to/persistent/checkpoints
+```
+
+For MLflow, select `tracking.backend=mlflow` and set `tracking.uri` to the reachable tracking server or SQLite URI.
 
 Run a four-job sweep across both backbones and Haar augmentation settings:
 
@@ -87,7 +92,7 @@ After at least one successful training run has logged a checkpoint, authenticate
 uv run python src/test_main.py
 ```
 
-The evaluator selects the completed MLflow run with the lowest logged `best_validation_loss`, downloads its checkpoint, and evaluates it on Celeb-DF v2. Test loss and F1 are currently computed per video window (not after aggregating windows into one prediction per video). Results are logged in a separate MLflow evaluation run.
+The evaluator selects the completed run with the lowest logged `best_validation_loss`, loads its checkpoint, and evaluates it on Celeb-DF v2. Test loss and F1 are currently computed per video window (not after aggregating windows into one prediction per video). Results are written through the selected tracking backend.
 
 Hydra test settings can be overridden, for example:
 
@@ -97,4 +102,4 @@ uv run python src/test_main.py test.batch_size=16 test.workers=4
 
 ## Tests
 
-Tests are under `tests/`. Training and evaluation smoke tests use real datasets, model weights, KaggleHub, and MLflow, so they require those resources to be configured and may take substantial time.
+Tests are under `tests/`. Training and evaluation smoke tests use real datasets, model weights, and KaggleHub, so they require those resources to be configured and may take substantial time.

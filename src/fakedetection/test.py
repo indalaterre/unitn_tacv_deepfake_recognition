@@ -1,11 +1,10 @@
 import torch
-import mlflow
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
 from fakedetection.datasets import CalebDFTestDataset
 from fakedetection.models import load_detector
-from fakedetection.tracking import log_test_statistics
+from fakedetection.tracking_backend import log_params, log_test_statistics
 from fakedetection.train import run_validation
 
 
@@ -22,7 +21,7 @@ def test_with_tracking(config, best_model_path):
                             num_workers=n_workers,
                             pin_memory=device != 'cpu')
 
-    mlflow.log_params({
+    log_params({
         "source_backbone": checkpoint["backbone_name"],
         "source_best_epoch": int(checkpoint["best_epoch"]),
         "test_aggregation": "mean_logits_per_video",
