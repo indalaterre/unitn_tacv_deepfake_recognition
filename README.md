@@ -15,7 +15,7 @@ Labels are `0` for fake and `1` for real.
 
 ## Requirements and installation
 
-- Python 3.13 or newer
+- Python 3.12 or newer (3.12 is the project default)
 - [`uv`](https://docs.astral.sh/uv/)
 - A CUDA-capable GPU is recommended; CPU execution can be selected with a Hydra override.
 
