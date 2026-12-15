@@ -25,7 +25,7 @@ nvidia-smi
 python -c 'import torch; assert torch.cuda.is_available(), "CUDA unavailable"'
 
 python src/main.py profile=baldo --multirun \
-  'backbone_name=dinov2,3d-vit' \
+  'backbone_name=3d-vit' \
   'dataset.preprocessing.wavelet_swap=false,true' \
   tracking.backend=text \
   tracking.reuse_completed=true

@@ -56,6 +56,9 @@ def train(config, train_hyperparams, dataset_params):
                   dynamic_ncols=True
                   ) as progress:
 
+            gpu_stats = {}
+            next_gpu_sample = 0.0
+
             for batch in train_loader:
                 optimizer.zero_grad(set_to_none=True)
                 predictions = feed_batch_in_model(backbone, classification_model, batch, device)
@@ -70,7 +73,14 @@ def train(config, train_hyperparams, dataset_params):
                 epoch_loss_total += loss.item() * labels.size(0)
                 epoch_processed_videos += labels.size(0)
 
-                progress.set_postfix(avg_loss=f"{epoch_loss_total / epoch_processed_videos:.4g}", refresh=False)
+                if device.type == 'cuda' and time.monotonic() >= next_gpu_sample:
+                    gpu_stats['VRAM'], gpu_stats['GPU'] = calculate_hardware_info(device)
+                    next_gpu_sample = time.monotonic() + 2.0
+
+                progress.set_postfix(avg_loss=f"{epoch_loss_total / epoch_processed_videos:.4g}",
+                                     **gpu_stats,
+                                     refresh=False)
+
                 progress.update()
 
             avg_loss = epoch_loss_total / epoch_processed_videos
@@ -232,3 +242,17 @@ def persist_head(head_state_dict,
             path.hardlink_to(f.name)
 
         print(f'Models saved to {path}')
+
+def calculate_hardware_info(device):
+
+    free, total = torch.cuda.mem_get_info(device)
+    vram = f'{(total - free) / torch:.1%}'
+
+    try:
+        gpu = f'{torch.cuda.utilization(device)}%'
+    except Exception:
+        gpu = 'N/A'
+
+    return gpu, vram
+
+
