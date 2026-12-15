@@ -246,7 +246,7 @@ def persist_head(head_state_dict,
 def calculate_hardware_info(device):
 
     free, total = torch.cuda.mem_get_info(device)
-    vram = f'{(total - free) / torch:.1%}'
+    vram = f'{(total - free) / total:.1%}'
 
     try:
         gpu = f'{torch.cuda.utilization(device)}%'
