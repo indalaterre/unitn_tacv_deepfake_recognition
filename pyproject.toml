@@ -16,11 +16,44 @@ dependencies = [
         "opencv-python>=5.1.0.95",
         "pandas>=3.1.1",
         "scikit-learn>=1.10.0",
-        "torch>=2.15.0",
-        "torchvision>=0.29.2",
         "tqdm>=4.70.1",
         "transformers==4.51.3",
 ]
+
+[project.optional-dependencies]
+baldo = [
+    "torch==2.9.1",
+    "torchvision==0.24.1",
+]
+laptop = [
+    "torch==2.9.1",
+    "torchvision==0.24.1",
+]
+
+[tool.uv]
+conflicts = [
+    [{ extra = "baldo" }, { extra = "laptop" }],
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu128", extra = "baldo" },
+    { index = "pytorch-cu130", extra = "laptop" },
+]
+torchvision = [
+    { index = "pytorch-cu128", extra = "baldo" },
+    { index = "pytorch-cu130", extra = "laptop" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
 
 [project.scripts]
 fakedetection = "fakedetection:main"
