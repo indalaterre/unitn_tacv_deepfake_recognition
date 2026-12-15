@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=fakedetection
-#SBATCH --partition=medium
+#SBATCH --partition=long
 #SBATCH --nodelist=gpu00
 #SBATCH --gres=gpu:1
 #SBATCH --nodes=1
@@ -24,6 +24,12 @@ export HF_HOME="$SLURM_SUBMIT_DIR/.cache/huggingface"
 nvidia-smi
 python -c 'import torch; assert torch.cuda.is_available(), "CUDA unavailable"'
 
+python src/main.py profile=baldo --multirun \
+  'backbone_name=dinov2' \
+  'dataset.preprocessing.wavelet_swap=false' \
+  tracking.backend=text \
+  tracking.reuse_completed=true
+  
 python src/main.py profile=baldo --multirun \
   'backbone_name=3d-vit' \
   'dataset.preprocessing.wavelet_swap=false,true' \

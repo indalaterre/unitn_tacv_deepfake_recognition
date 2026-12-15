@@ -76,7 +76,7 @@ def train(config, train_hyperparams, dataset_params):
                 epoch_processed_videos += labels.size(0)
 
                 if torch.device(device).type == 'cuda' and time.monotonic() >= next_gpu_sample:
-                    gpu_stats['VRAM'], gpu_stats['GPU'] = calculate_hardware_info(device)
+                    gpu_stats['GPU'], gpu_stats['VRAM_peak'] = calculate_hardware_info(device)
                     next_gpu_sample = time.monotonic() + 2.0
 
                 progress.set_postfix(avg_loss=f"{epoch_loss_total / epoch_processed_videos:.4g}",
@@ -247,9 +247,11 @@ def persist_head(head_state_dict,
         print(f'Models saved to {path}')
 
 def calculate_hardware_info(device):
+    # Peak tensor memory allocated by this process since the last reset.
+    peak_allocated = torch.cuda.max_memory_allocated(device)
+    total = torch.cuda.get_device_properties(device).total_memory
 
-    free, total = torch.cuda.max_memory_allocated(device)
-    vram = f'{(total - free) / total:.1%}'
+    vram = f'{peak_allocated / total:.1%}'
 
     try:
         gpu = f'{torch.cuda.utilization(device)}%'
