@@ -24,6 +24,7 @@ def main_train(config: DictConfig):
         'epochs': config.training.epochs,
         'patience': config.training.patience,
         'batch_size': config.training.batch_size,
+        'val_batch_size': config.test.batch_size,
     }
 
     dataset_params = {

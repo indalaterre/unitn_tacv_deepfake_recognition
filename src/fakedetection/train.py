@@ -26,9 +26,11 @@ def train(config, train_hyperparams, dataset_params):
     epochs = train_hyperparams['epochs']
     patience = train_hyperparams['patience']
     batch_size = train_hyperparams['batch_size']
+    val_batch_size = train_hyperparams['val_batch_size']
 
     train_loader, val_loader = split_dataset(device=device,
                                              batch_size=batch_size,
+                                             val_batch_size=val_batch_size,
                                              dataset_params=dataset_params)
 
     print(
@@ -141,6 +143,7 @@ def train(config, train_hyperparams, dataset_params):
 def split_dataset(device,
                   dataset_params,
                   batch_size=32,
+                  val_batch_size=32,
                   seed=42,
                   val_size=.2):
     n_workers = dataset_params['workers']
@@ -170,7 +173,7 @@ def split_dataset(device,
                               num_workers=n_workers,
                               pin_memory=device != 'cpu')
     val_loader = DataLoader(Subset(val_dataset, val_idx),
-                            batch_size=batch_size,
+                            batch_size=val_batch_size,
                             num_workers=n_workers,
                             pin_memory=device != 'cpu')
 
@@ -245,7 +248,7 @@ def persist_head(head_state_dict,
 
 def calculate_hardware_info(device):
 
-    free, total = torch.cuda.mem_get_info(device)
+    free, total = torch.cuda.max_memory_allocated(device)
     vram = f'{(total - free) / total:.1%}'
 
     try:
