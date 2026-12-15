@@ -185,7 +185,7 @@ class PyramidFlowTestDataset(data.Dataset):
     @staticmethod
     def _get_image_base_transform():
         return v2.Compose([
-            v2.ToDtype(torch.float16, scale=True),
+            v2.ToDtype(torch.float32, scale=True),
             v2.Resize((224, 224)),
         ])
 
