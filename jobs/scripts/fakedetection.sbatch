@@ -1,6 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=fakedetection
 #SBATCH --partition=medium
+#SBATCH --nodelist=gpu00
 #SBATCH --gres=gpu:1
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
