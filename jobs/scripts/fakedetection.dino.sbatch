@@ -26,6 +26,6 @@ python -c 'import torch; assert torch.cuda.is_available(), "CUDA unavailable"'
 
 python src/main.py profile=baldo --multirun \
   'backbone_name=dinov2' \
-  'dataset.preprocessing.wavelet_swap=true' \
+  'dataset.preprocessing.wavelet_swap=false' \
   tracking.backend=text \
   tracking.reuse_completed=true
