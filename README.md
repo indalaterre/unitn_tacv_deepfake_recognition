@@ -92,7 +92,7 @@ After at least one successful training run has logged a checkpoint, authenticate
 uv run python src/test_main.py
 ```
 
-The evaluator selects the completed run with the lowest logged `best_validation_loss`, loads its checkpoint, and evaluates it on Celeb-DF v2. Test loss and F1 are currently computed per video window (not after aggregating windows into one prediction per video). Results are written through the selected tracking backend.
+The evaluator selects the completed run with the lowest logged `best_validation_loss`, loads its checkpoint, and evaluates it on Celeb-DF v2. Each window votes for a class and the majority determines the video prediction. Ties use the mean logit, with zero assigned to class 0. Test F1 is computed per video with class 1 (real) as the positive class. Test loss is binary cross-entropy on each video's mean logit, averaged across videos. Results are written through the selected tracking backend.
 
 Hydra test settings can be overridden, for example:
 
