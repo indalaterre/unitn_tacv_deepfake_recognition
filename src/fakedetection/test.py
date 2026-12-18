@@ -1,12 +1,11 @@
 import time
 
 import torch
-import torch.nn as nn
 from sklearn.metrics import f1_score
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from fakedetection.datasets import CalebDFTestDataset
+from fakedetection.datasets import GenBusterTestDataset
 from fakedetection.models import load_detector
 from fakedetection.tracking_backend import log_params, log_test_statistics
 from fakedetection.train import calculate_hardware_info, feed_batch_in_model
@@ -25,10 +24,10 @@ def run_video_evaluation(backbone, head, loader, device):
         for batch in loader:
             logits = feed_batch_in_model(backbone, head, batch, device)
             for window in zip(
-                batch["video"],
-                batch["label"].long().tolist(),
-                logits.float().cpu().tolist(),
-                strict=True,
+                    batch["video"],
+                    batch["label"].long().tolist(),
+                    logits.float().cpu().tolist(),
+                    strict=True,
             ):
                 accumulator.add(*window)
 
@@ -37,7 +36,7 @@ def run_video_evaluation(backbone, head, loader, device):
                     gpu_stats["GPU"], gpu_stats["VRAM_peak"] = calculate_hardware_info(device)
                 stats = video_statistics(accumulator.predictions())
                 progress.set_postfix(
-                    loss=f"{stats['loss']:.4g}",
+                    video_loss=f"{stats['loss']:.4g}",
                     f1_score=f"{stats['f1_score']:.4g}",
                     **gpu_stats,
                     refresh=False,
@@ -57,18 +56,17 @@ def run_video_evaluation(backbone, head, loader, device):
 
 def video_statistics(videos):
     labels = [video.label for video in videos]
-    predictions = [video.prediction for video in videos]
-    # Compute one loss per video using its mean logit.
-    loss = nn.functional.binary_cross_entropy_with_logits(
-        torch.tensor([video.mean_logit for video in videos], dtype=torch.float32),
-        torch.tensor(labels, dtype=torch.float32),
-    ).item()
+    mean_logits = [video.mean_logit for video in videos]
+    predictions = [int(logits > 0) for logits in mean_logits]
+    probabilities = torch.sigmoid(torch.tensor(mean_logits)).tolist()
+
+    loss = torch.nn.functional.binary_cross_entropy(input=torch.tensor(probabilities, dtype=torch.float32),
+                                                    target=torch.tensor(labels, dtype=torch.float32))
 
     return {
+        # Equal weight per video, averaging its window losses first.
         "loss": loss,
-        "f1_score": f1_score(labels, predictions, pos_label=1, zero_division=0),
-        "video_count": len(videos),
-        "window_count": sum(video.window_count for video in videos),
+        "f1_score": f1_score(labels, predictions, pos_label=1, zero_division=0)
     }
 
 
@@ -79,8 +77,9 @@ def test_with_tracking(config, best_model_path):
 
     checkpoint = torch.load(best_model_path, map_location='cpu', weights_only=True)
 
-    dataset = CalebDFTestDataset()
+    dataset = GenBusterTestDataset(assets_dir="assets")
     dataloader = DataLoader(dataset,
+                            shuffle=True,
                             batch_size=batch_size,
                             num_workers=n_workers,
                             pin_memory=device != 'cpu')
@@ -99,9 +98,10 @@ def test_with_tracking(config, best_model_path):
         "source_best_epoch": int(checkpoint["best_epoch"]),
         "test_aggregation": "majority_vote_per_video",
         "test_tie_break": "mean_logit_above_zero",
-        "test_loss_aggregation": "bce_on_mean_logit_per_video",
+        "test_loss_aggregation": "mean_window_bce_per_video",
         "test_video_count": statistics.pop("video_count"),
         "test_window_count": statistics.pop("window_count"),
     })
 
     log_test_statistics(statistics=statistics)
+    return statistics

@@ -24,7 +24,7 @@ training:
 
 test:
   workers: 4
-  batch_size: 16
+  batch_size: 4
 
 tracking:
   backend: text

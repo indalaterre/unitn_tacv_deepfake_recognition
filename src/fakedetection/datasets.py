@@ -1,13 +1,11 @@
 import os
 import cv2
-import kagglehub
 import torch
 import pathlib
 import numpy as np
 import torch.utils.data as data
 
 from dataclasses import dataclass
-
 from torchvision.transforms import v2
 
 from contextlib import contextmanager, ExitStack
@@ -26,7 +24,6 @@ REAL_LABEL = 1
 @dataclass(frozen=True)
 class VideoAsset:
     member: str
-    generator: str
     label: int
 
     window_index: int
@@ -58,8 +55,8 @@ class PyramidFlowTestDataset(data.Dataset):
         self.real_folder = self.assets_dir / REAL_FOLDER
         self.fake_folder = self.assets_dir / FAKE_FOLDER
 
-        self.add_samples_folder(self.real_folder, "real_panda", REAL_LABEL)
-        self.add_samples_folder(self.fake_folder, PYRAMID_FLOW_GENERATOR, FAKE_LABEL)
+        self.add_sample_folder(self.real_folder, REAL_LABEL)
+        self.add_sample_folder(self.fake_folder, FAKE_LABEL)
 
         self.subset_indices = subset_indices
         if subset_indices is None:
@@ -120,7 +117,18 @@ class PyramidFlowTestDataset(data.Dataset):
 
         return selected_indices
 
-    def add_samples_folder(self, folder_name, generator, label):
+    def add_sample_folders(self, parent_folder, label):
+        folder_path = pathlib.Path(os.path.join(self.assets_dir, parent_folder))
+        if not folder_path.is_dir():
+            raise FileNotFoundError(f"{parent_folder} is not a directory")
+
+        for root, dirs, files in os.walk(folder_path):
+            for file in files:
+                if '.mp4' in file:
+                    file_path = pathlib.Path(root) / file
+                    self.add_video_sample(file_path, label)
+
+    def add_sample_folder(self, folder_name, label):
         folder_path = pathlib.Path(os.path.join(self.assets_dir, folder_name))
         if not folder_path.is_dir():
             raise FileNotFoundError(f"{folder_name} is not a directory")
@@ -130,19 +138,23 @@ class PyramidFlowTestDataset(data.Dataset):
             raise ValueError(f"No MP4 test videos found in {folder_path}")
 
         for video in videos:
-            member = str(video.relative_to(self.assets_dir))
+            self.add_video_sample(video, label)
 
-            with ExitStack() as stack:
-                cap = stack.enter_context(self._open_video(video))
 
-                total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    def add_video_sample(self, video, label):
+        member = str(video.relative_to(self.assets_dir))
 
-                if total_frames < 1 or total_frames < self.batch_span:
-                    continue
+        with ExitStack() as stack:
+            cap = stack.enter_context(self._open_video(video))
 
-                batch_starts = np.linspace(0, total_frames - self.batch_span, self.batch_span, dtype=int)
-                for window_index, start in enumerate(batch_starts):
-                    self.samples.append(VideoAsset(member, generator, label, window_index, start))
+            total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+
+            if total_frames < 1 or total_frames < self.batch_span:
+                return
+
+            batch_starts = np.linspace(0, total_frames - self.batch_span, self.batch_span, dtype=int)
+            for window_index, start in enumerate(batch_starts):
+                self.samples.append(VideoAsset(member, label, window_index, start))
 
     def _read_video(self, path, sequence_start, is_fake=False):
         with ExitStack() as stack:
@@ -288,95 +300,32 @@ class RandomCropPyramidFlowDataset(PyramidFlowTestDataset):
         return size, top, left
 
 
-class CalebDFTestDataset(PyramidFlowTestDataset):
-    DATASET_HANDLE = "reubensuju/celeb-df-v2"
-
-    VIDEO_LABELS = {
-        "celeb-real": REAL_LABEL,
-        "youtube-real": REAL_LABEL,
-        "celeb-synthesis": FAKE_LABEL,
-    }
+class GenBusterTestDataset(PyramidFlowTestDataset):
 
     def __init__(self,
-                 assets_dir="assets/test",
+                 assets_dir,
                  dilatation=1,
+                 subset_indices=None,
                  window_frames=16,
                  sub_percentage=1,
-                 subset_indices=None,
-                 center_scale=0.8, ):
+                 wavelet_replacement=False):
 
-        target_dir = pathlib.Path(assets_dir).resolve()
-        target_dir.mkdir(parents=True, exist_ok=True)
-
-        downloaded_path = kagglehub.dataset_download(self.DATASET_HANDLE, output_dir=str(target_dir))
-
-        self.assets_dir = pathlib.Path(downloaded_path).resolve()
+        self.assets_dir = assets_dir
         self.dilatation = dilatation
         self.window_frames = window_frames
-        self.center_scale = center_scale
-        self.wavelet_replacement = False
+        self.wavelet_replacement = wavelet_replacement
         self.batch_span = int(self.window_frames - 1) * self.dilatation + 1
-
-        if self.dilatation < 1:
-            raise ValueError("dilatation must be at least 1")
-        if self.window_frames < 1:
-            raise ValueError("window_frames must be at least 1")
-        if not 0 < self.center_scale <= 1:
-            raise ValueError("center_scale must be in (0, 1]")
 
         self.samples = []
 
-        for video in sorted(self.assets_dir.rglob("*.mp4")):
-            relative_path = video.relative_to(self.assets_dir)
-            category = next(
-                (
-                    part
-                    for part in relative_path.parts[:-1]
-                    if part.lower() in self.VIDEO_LABELS
-                ),
-                None,
-            )
-            if category is None:
-                continue
+        self.assets_dir = pathlib.Path(assets_dir).resolve()
+        if not self.assets_dir.is_dir():
+            raise FileNotFoundError(f"{assets_dir} is not a directory")
 
-            cap = cv2.VideoCapture(str(video))
-            if not cap.isOpened():
-                cap.release()
-                raise FileNotFoundError(f"{video} is not a readable video")
+        self.test_folder = self.assets_dir / "test"
 
-            try:
-                total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-            finally:
-                cap.release()
-
-            if total_frames < self.batch_span:
-                continue
-
-            label = self.VIDEO_LABELS[category.lower()]
-            starts = np.linspace(
-                0,
-                total_frames - self.batch_span,
-                num=self.batch_span,
-                dtype=int,
-            )
-
-            for window_index, start in enumerate(starts):
-                self.samples.append(
-                    VideoAsset(
-                        member=str(relative_path),
-                        generator=category,
-                        label=label,
-                        window_index=window_index,
-                        sequency_start=int(start),
-                    )
-                )
-
-        if not self.samples:
-            expected = ", ".join(self.VIDEO_LABELS)
-            raise ValueError(
-                f"No usable MP4 videos found under {self.assets_dir}. "
-                f"Expected videos in folders: {expected}"
-            )
+        self.add_sample_folders(self.test_folder / "train/fake", FAKE_LABEL)
+        self.add_sample_folder(self.test_folder / "train/real", REAL_LABEL)
 
         self.subset_indices = subset_indices
         if subset_indices is None:
@@ -387,5 +336,3 @@ class CalebDFTestDataset(PyramidFlowTestDataset):
         self.base_transform = self._get_image_base_transform()
         self.transform = self._get_image_transform()
 
-    def _get_crop_params(self):
-        return self.center_scale, 0.5, 0.5

@@ -6,12 +6,12 @@ import torch.optim as optim
 from torch.utils.data import DataLoader, Subset
 
 from tqdm import tqdm
-from tempfile import NamedTemporaryFile
 
 from sklearn.metrics import f1_score
 from sklearn.model_selection import StratifiedGroupKFold
 
 from fakedetection.models import load_detector
+from fakedetection.checkpoints import save_checkpoint
 from fakedetection.tracking_backend import log_epoch_details, log_training_statistics, log_metric
 from fakedetection.datasets import CenterCropPyramidFlowDataset, RandomCropPyramidFlowDataset
 
@@ -231,21 +231,14 @@ def run_validation(backbone, head, loader, criterion, device):
 def persist_head(head_state_dict,
                  path,
                  random_crop):
-    if path is not None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with NamedTemporaryFile(dir=path.parent) as f:
-            torch.save(
-                {
-                    'model_head': head_state_dict,
-                    'random_crop': random_crop
-                },
-                f
-            )
-
-            f.flush()
-            path.hardlink_to(f.name)
-
-        print(f'Models saved to {path}')
+    if path is None:
+        return None
+    checksum = save_checkpoint({
+        'model_head': head_state_dict,
+        'random_crop': random_crop,
+    }, path)
+    print(f'Model saved to {path} (SHA-256: {checksum})')
+    return checksum
 
 def calculate_hardware_info(device):
     # Peak tensor memory allocated by this process since the last reset.

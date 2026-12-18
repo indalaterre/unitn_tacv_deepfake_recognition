@@ -24,6 +24,4 @@ export HF_HOME="$SLURM_SUBMIT_DIR/.cache/huggingface"
 nvidia-smi
 python -c 'import torch; assert torch.cuda.is_available(), "CUDA unavailable"'
 
-python src/test_main.py profile=baldo \
-  'backbone_name=dinov2' \
-  tracking.backend=text \
+python src/test_main.py profile=baldo tracking.backend=text

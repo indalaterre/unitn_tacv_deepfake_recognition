@@ -13,20 +13,39 @@ from fakedetection.tracking_backend import (
 
 @hydra.main(config_path="fakedetection/conf", config_name="config")
 def test_main(config: DictConfig):
-
     configure_backend(config.tracking)
     experiment = set_experiment(config.tracking.experiment)
 
-    with start_run(experiment_id=experiment.experiment_id,
-                   run_name="Celeb-DF test evaluation",
-                   tags={"evaluation_type": "test"}):
-        best_model_path, source_run_id = find_best_model_by_val_loss(experiment.experiment_id)
+    configurations = [("dinov2", False), ("3d-vit", True)]
+    checkpoints = [
+        (backbone, haar, *find_best_model_by_val_loss(
+            experiment.experiment_id, backbone_name=backbone, haar_enabled=haar
+        ))
+        for backbone, haar in configurations
+    ]
 
-        set_tag("source_training_run_id", source_run_id)
+    # Both models see exactly the same video windows.
+    results = []
+    for backbone, haar, checkpoint, source_run_id in checkpoints:
+        name = f"{backbone}-haar-{str(haar).lower()}"
+        with start_run(experiment_id=experiment.experiment_id,
+                       run_name=f"GenBust-200k-mini test {name}",
+                       tags={"evaluation_type": "test"}):
+            set_tag("source_training_run_id", source_run_id)
 
-        test_with_tracking(config, best_model_path)
+            print(f'Starting test of experiment {name}')
+            metrics = test_with_tracking(config, checkpoint)
+        results.append((name, metrics))
 
-    return
+    print("\nGenBust-200k-mini video-level comparison")
+    for name, metrics in results:
+        print(
+            f"{name}: accuracy={metrics['accuracy']:.4f}, "
+            f"F1(fake)={metrics['f1_fake']:.4f}, "
+            f"F1(real)={metrics['f1_real']:.4f}, "
+            f"mean window BCE/video={metrics['loss']:.4f}"
+        )
+    return results
 
 if __name__ == "__main__":
     test_main()
