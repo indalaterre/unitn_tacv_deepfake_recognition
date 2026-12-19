@@ -98,9 +98,7 @@ def test_with_tracking(config, best_model_path):
         "source_best_epoch": int(checkpoint["best_epoch"]),
         "test_aggregation": "majority_vote_per_video",
         "test_tie_break": "mean_logit_above_zero",
-        "test_loss_aggregation": "mean_window_bce_per_video",
-        "test_video_count": statistics.pop("video_count"),
-        "test_window_count": statistics.pop("window_count"),
+        "test_loss_aggregation": "mean_window_bce_per_video"
     })
 
     log_test_statistics(statistics=statistics)
