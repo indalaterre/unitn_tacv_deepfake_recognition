@@ -7,7 +7,7 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=5
 #SBATCH --mem=32G
-#SBATCH --time=7:00:00
+#SBATCH --time=15:00:00
 #SBATCH --output=slurm-%x-%j.out
 
 set -euo pipefail
