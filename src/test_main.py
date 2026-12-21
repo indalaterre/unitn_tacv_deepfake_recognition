@@ -43,7 +43,7 @@ def test_main(config: DictConfig):
             f"{name}: accuracy={metrics['accuracy']:.4f}, "
             f"F1(fake)={metrics['f1_fake']:.4f}, "
             f"F1(real)={metrics['f1_real']:.4f}, "
-            f"mean window BCE/video={metrics['loss']:.4f}"
+            f"video BCE={metrics['loss']:.4f}"
         )
     return results
 

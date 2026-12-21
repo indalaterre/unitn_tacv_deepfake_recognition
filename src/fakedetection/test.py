@@ -1,7 +1,7 @@
 import time
 
 import torch
-from sklearn.metrics import f1_score
+from sklearn.metrics import accuracy_score, f1_score
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
@@ -63,10 +63,13 @@ def video_statistics(videos):
     loss = torch.nn.functional.binary_cross_entropy(input=torch.tensor(probabilities, dtype=torch.float32),
                                                     target=torch.tensor(labels, dtype=torch.float32))
 
+    f1_real = f1_score(labels, predictions, pos_label=1, zero_division=0)
     return {
-        # Equal weight per video, averaging its window losses first.
-        "loss": loss,
-        "f1_score": f1_score(labels, predictions, pos_label=1, zero_division=0)
+        "loss": loss.item(),
+        "accuracy": accuracy_score(labels, predictions),
+        "f1_score": f1_real,
+        "f1_real": f1_real,
+        "f1_fake": f1_score(labels, predictions, pos_label=0, zero_division=0),
     }
 
 
@@ -96,9 +99,8 @@ def test_with_tracking(config, best_model_path):
     log_params({
         "source_backbone": checkpoint["backbone_name"],
         "source_best_epoch": int(checkpoint["best_epoch"]),
-        "test_aggregation": "majority_vote_per_video",
-        "test_tie_break": "mean_logit_above_zero",
-        "test_loss_aggregation": "mean_window_bce_per_video"
+        "test_aggregation": "mean_logit_per_video",
+        "test_loss_aggregation": "bce_on_mean_logit_per_video"
     })
 
     log_test_statistics(statistics=statistics)
