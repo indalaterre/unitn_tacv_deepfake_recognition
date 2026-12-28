@@ -54,10 +54,12 @@ def build_cache_key(config):
             "epochs": config.training.epochs,
             "patience": config.training.patience,
             "batch_size": config.training.batch_size,
+            "use_gelu": bool(config.training.score.use_gelu)
         },
         "dataset": {
             "subset_percentage": config.dataset.subset.percentage,
             "manifest": manifest,
+            "wavelet_swap": config.dataset.preprocessing.wavelet_swap
         },
         "preprocessing": dict(config.dataset.preprocessing),
     }
@@ -88,7 +90,10 @@ def find_cached_checkpoints(experiment_id, cache_key):
         tracking_uri=_tracking_uri,
     )
 
-def find_best_model_by_val_loss(experiment_id, backbone_name=None, haar_enabled=None):
+def find_best_model_by_val_loss(experiment_id,
+                                backbone_name=None,
+                                haar_enabled=None,
+                                gelu_enabled=None):
     client = get_client()
 
     page_token = None
@@ -108,6 +113,9 @@ def find_best_model_by_val_loss(experiment_id, backbone_name=None, haar_enabled=
             params = run.data.params
             if haar_enabled is not None and params.get("augmentation_haar_enabled") != str(haar_enabled).lower():
                 continue
+            if gelu_enabled is not None and params.get("score_gelu_enabled") != str(gelu_enabled).lower():
+                    continue
+
             recorded_backbone = params.get("backbone_name")
             if backbone_name is not None and recorded_backbone is not None and recorded_backbone != backbone_name:
                 continue
@@ -193,6 +201,10 @@ def log_haar_statistics(statistics, dataset_length, epoch_number):
 def train_with_tracking(cache_key, config, train_hyperparams, dataset_params, train_fn):
     with mlflow.start_run(tags={'cache_key': cache_key}) as run:
         mlflow.log_param("backbone_name", config.backbone_name)
+        mlflow.log_param(
+            'score_gelu_enabled',
+            str(config.training.score.use_gelu).lower()
+        )
         log_haar_augmentation(enabled=config.dataset.preprocessing.wavelet_swap)
 
         results = train_fn(config=config,

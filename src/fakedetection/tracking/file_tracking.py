@@ -24,7 +24,6 @@ from omegaconf import OmegaConf
 from fakedetection.checkpoints import save_checkpoint
 from fakedetection.wavelets import HAAR_SWAP_PROBABILITY
 
-
 _tracking_root = Path("outputs/tracking").resolve()
 _active_experiment_id = None
 _active_run = None
@@ -73,7 +72,7 @@ def _jsonable(value):
 def _write_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=path.parent, delete=False
+            mode="w", encoding="utf-8", dir=path.parent, delete=False
     ) as temporary:
         json.dump(_jsonable(value), temporary, indent=2, sort_keys=True)
         temporary.write("\n")
@@ -277,13 +276,16 @@ def build_cache_key(config):
             "epochs": config.training.epochs,
             "patience": config.training.patience,
             "batch_size": config.training.batch_size,
+            "use_gelu": bool(config.training.score.use_gelu)
         },
         "dataset": {
             "subset_percentage": config.dataset.subset.percentage,
             "manifest": manifest,
+            "wavelet_swap": config.dataset.preprocessing.wavelet_swap
         },
         "preprocessing": dict(config.dataset.preprocessing),
     }
+
     serialized = json.dumps(_jsonable(payload), sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
@@ -298,10 +300,10 @@ def find_cached_checkpoints(experiment_id, cache_key):
         metadata = _read_json(run_dir / "run.json", {})
         checkpoint = run_dir / "artifacts" / "checkpoints" / "best_head.pt"
         if (
-            metadata.get("status") == "FINISHED"
-            and metadata.get("tags", {}).get("cache_key") == cache_key
-            and metadata.get("tags", {}).get("checkpoint_logged") == "true"
-            and checkpoint.is_file()
+                metadata.get("status") == "FINISHED"
+                and metadata.get("tags", {}).get("cache_key") == cache_key
+                and metadata.get("tags", {}).get("checkpoint_logged") == "true"
+                and checkpoint.is_file()
         ):
             candidates.append((metadata.get("ended_at", ""), checkpoint))
 
@@ -310,7 +312,10 @@ def find_cached_checkpoints(experiment_id, cache_key):
     return str(max(candidates, key=lambda item: item[0])[1])
 
 
-def find_best_model_by_val_loss(experiment_id, backbone_name=None, haar_enabled=None):
+def find_best_model_by_val_loss(experiment_id,
+                                backbone_name=None,
+                                haar_enabled=None,
+                                gelu_enabled=None):
     runs_dir = _experiment_dir(experiment_id) / "runs"
     candidates = []
     if runs_dir.is_dir():
@@ -323,21 +328,26 @@ def find_best_model_by_val_loss(experiment_id, backbone_name=None, haar_enabled=
                 recorded_haar = params.get("augmentation_haar_enabled", params.get("dataset.wavelet_swap"))
                 if str(recorded_haar).lower() != str(haar_enabled).lower():
                     continue
+
+            if gelu_enabled is not None:
+                recorded_gelu = params.get("score_gelu_enabled")
+                if recorded_gelu != str(gelu_enabled).lower():
+                    continue
             checkpoint = run_dir / "artifacts" / "checkpoints" / "best_head.pt"
             metric = metadata.get("metrics", {}).get("best_validation_loss")
             if (
-                metadata.get("status") == "FINISHED"
-                and metadata.get("tags", {}).get("checkpoint_logged") == "true"
-                and checkpoint.is_file()
-                and isinstance(metric, (int, float))
-                and math.isfinite(metric)
+                    metadata.get("status") == "FINISHED"
+                    and metadata.get("tags", {}).get("checkpoint_logged") == "true"
+                    and checkpoint.is_file()
+                    and isinstance(metric, (int, float))
+                    and math.isfinite(metric)
             ):
                 candidates.append((metric, str(run_dir.name), checkpoint))
 
     if not candidates:
         raise ValueError(
-            f"No completed checkpoint in {experiment_id} for "
-            f"backbone={backbone_name!r}, haar={haar_enabled!r}"
+            f"No completed checkpoint for backbone={backbone_name!r}, "
+            f"haar={haar_enabled!r}, gelu={gelu_enabled!r}"
         )
 
     _, run_id, checkpoint = min(candidates, key=lambda item: (item[0], item[1]))
@@ -401,6 +411,9 @@ def train_with_tracking(cache_key, config, train_hyperparams, dataset_params, tr
             **{f"dataset.{key}": value for key, value in dataset_params.items()},
         })
         log_haar_augmentation(enabled=config.dataset.preprocessing.wavelet_swap)
+        log_params({
+            "score_gelu_enabled": str(config.training.score.use_gelu).lower()
+        })
 
         results = train_fn(
             config=config,
@@ -409,7 +422,7 @@ def train_with_tracking(cache_key, config, train_hyperparams, dataset_params, tr
         )
 
         checkpoint_path = (
-            Path(config.tracking.checkpoint_path) / run.info.run_id / "best_head.pt"
+                Path(config.tracking.checkpoint_path) / run.info.run_id / "best_head.pt"
         )
         checksum = save_checkpoint({
             **results,

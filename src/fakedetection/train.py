@@ -12,7 +12,7 @@ from sklearn.model_selection import StratifiedGroupKFold
 
 from fakedetection.models import load_detector
 from fakedetection.checkpoints import save_checkpoint
-from fakedetection.tracking_backend import log_epoch_details, log_training_statistics, log_metric
+from fakedetection.tracking.tracking_backend import log_epoch_details, log_training_statistics, log_metric
 from fakedetection.datasets import CenterCropPyramidFlowDataset, RandomCropPyramidFlowDataset
 
 
@@ -20,7 +20,11 @@ def train(config, train_hyperparams, dataset_params):
     device = config.device
     backbone_name = config.backbone_name
 
-    backbone, classification_model = load_detector(backbone_name=backbone_name, device=device)
+    use_gelu_activation = bool(config.training.score.use_gelu)
+
+    backbone, classification_model = load_detector(backbone_name=backbone_name,
+                                                   device=device,
+                                                   use_gelu=use_gelu_activation)
 
     lr = train_hyperparams['lr']
     epochs = train_hyperparams['epochs']
@@ -136,6 +140,7 @@ def train(config, train_hyperparams, dataset_params):
     return {
         'model_head': best_head,
         'best_epoch': best_epoch,
+        'use_gelu': use_gelu_activation,
         'best_validation_loss': best_validation_loss
     }
 

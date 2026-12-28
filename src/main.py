@@ -6,7 +6,7 @@ import numpy as np
 from omegaconf import DictConfig
 
 from fakedetection import train
-from fakedetection.tracking_backend import configure_backend, set_experiment, build_cache_key, \
+from fakedetection.tracking.tracking_backend import configure_backend, set_experiment, build_cache_key, \
     find_cached_checkpoints, train_with_tracking
 
 

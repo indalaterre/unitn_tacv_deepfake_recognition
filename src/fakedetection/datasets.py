@@ -300,7 +300,7 @@ class RandomCropPyramidFlowDataset(PyramidFlowTestDataset):
         return size, top, left
 
 
-class GenBusterTestDataset(PyramidFlowTestDataset):
+class GenBusterTestDataset(CenterCropPyramidFlowDataset):
 
     def __init__(self,
                  assets_dir,
@@ -308,6 +308,7 @@ class GenBusterTestDataset(PyramidFlowTestDataset):
                  subset_indices=None,
                  window_frames=16,
                  sub_percentage=1,
+                 center_scale=0.8,
                  wavelet_replacement=False):
 
         self.assets_dir = assets_dir
@@ -315,6 +316,10 @@ class GenBusterTestDataset(PyramidFlowTestDataset):
         self.window_frames = window_frames
         self.wavelet_replacement = wavelet_replacement
         self.batch_span = int(self.window_frames - 1) * self.dilatation + 1
+
+        if not 0 < center_scale <= 1:
+            raise ValueError("center_scale must be in (0, 1]")
+        self.center_scale = center_scale
 
         self.samples = []
 

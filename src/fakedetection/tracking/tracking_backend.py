@@ -14,11 +14,11 @@ def configure_backend(config):
     name = str(config.backend).lower()
     if name in {"text", "file"}:
         _backend_name = "text"
-        _backend = import_module("fakedetection.file_tracking")
+        _backend = import_module("fakedetection.tracking.file_tracking")
         _backend.set_tracking_directory(config.directory)
     elif name == "mlflow":
         _backend_name = "mlflow"
-        _backend = import_module("fakedetection.tracking")
+        _backend = import_module("fakedetection.tracking.tracking")
         _backend.set_tracking_uri(config.uri)
     else:
         raise ValueError(

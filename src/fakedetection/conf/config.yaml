@@ -21,6 +21,8 @@ training:
   epoch: 10
   lr: 0.001
   patience: 3
+  score:
+    use_gelu: False
 
 test:
   workers: 4
