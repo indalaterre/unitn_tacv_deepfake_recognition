@@ -35,6 +35,6 @@ tracking:
   reuse_completed: false
   checkpoint_path: "outputs/checkpoints"
 
-  experiment: "TACV - Fake Video Detection"
+  experiment: "TACV - Fake Video Detection - GeLU fix"
   directory: "outputs/tracking"
   uri: ${oc.env:MLFLOW_TRACKING_URI,http://localhost:5000}
