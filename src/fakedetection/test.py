@@ -75,7 +75,12 @@ def video_statistics(videos):
     return {
         "loss": loss.item(),
         "accuracy": accuracy_score(labels, predictions),
-        "balanced_accuracy": balanced_accuracy_score(labels, predictions),
+        # Balanced accuracy needs both ground-truth classes to be meaningful.
+        # During streaming evaluation the dataset may begin with one class.
+        "balanced_accuracy": (
+            balanced_accuracy_score(labels, predictions)
+            if len(set(labels)) == 2 else None
+        ),
         "f1_score": f1_real,
         "f1_real": f1_real,
         "f1_fake": f1_score(labels, predictions, pos_label=0, zero_division=0),
